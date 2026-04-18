@@ -56,9 +56,10 @@ func (s CsvDataSource) LoadTransactions() ([]*data.Transaction, error) {
 			return nil, err
 		}
 	}
-	sort.Slice(allTxns, func(i, j int) bool {
+	sort.SliceStable(allTxns, func(i, j int) bool {
 		return allTxns[i].Date.Before(allTxns[j].Date)
 	})
+	data.IdentifyDuplicates(allTxns)
 	return allTxns, nil
 }
 

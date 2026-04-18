@@ -20,6 +20,7 @@ const (
 	descColWidth        = 20
 	amountColWidth      = 12
 	numberColWidth      = 8
+	isDupColWidth       = 4
 )
 
 var (
@@ -46,6 +47,10 @@ var (
 
 	keyStyle = lipgloss.NewStyle().
 			Foreground(highlightColor)
+
+	duplicateStyle = lipgloss.NewStyle().
+			Background(lipgloss.Color("#FF5F5F")).
+			Foreground(lipgloss.Color("#FFFFFF"))
 )
 
 var (

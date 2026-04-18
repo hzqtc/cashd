@@ -205,17 +205,21 @@ func (m *SortableTableModel) updateRows() {
 
 func getTableRows(cols []column, tableData []any) []table.Row {
 	rows := make([]table.Row, len(tableData))
-	for i, cat := range tableData {
+	for i, item := range tableData {
 		row := []string{}
 		for _, col := range cols {
 			var formattedColData string
-			switch colData := col.getColumnData(cat).(type) {
+			switch colData := col.getColumnData(item).(type) {
 			case string:
 				formattedColData = colData
 			case int:
 				formattedColData = fmt.Sprintf("%d", colData)
 			case float64:
 				formattedColData = data.FormatMoney(colData)
+			case bool:
+				if colData {
+					formattedColData = "✓"
+				}
 			case time.Time:
 				formattedColData = colData.Format(time.DateOnly)
 			default:

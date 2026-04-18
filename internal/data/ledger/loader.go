@@ -56,6 +56,8 @@ func (l LedgerDataSource) LoadTransactions() ([]*data.Transaction, error) {
 		} else if parseErr != nil {
 			return nil, parseErr
 		} else {
+			// hleder data is already sorted
+			data.IdentifyDuplicates(transactions)
 			return transactions, nil
 		}
 	}

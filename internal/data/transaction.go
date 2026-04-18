@@ -3,12 +3,39 @@ package data
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 )
+
+const duplicateDateDiffAllowrance = 2 * 24 * time.Hour
+
+// Go through a list of sorted transactions and detect duplicates
+// If 2 transactions are duplicate, both isDuplicate would be set to true
+func IdentifyDuplicates(transactions []*Transaction) {
+	for i := 1; i < len(transactions); i++ {
+		transactions[i].IsDuplicate = false
+		// Look back with allowrance to search for duplicate
+		for j := i - 1; j >= 0 && transactions[i].Date.Sub(transactions[j].Date) <= duplicateDateDiffAllowrance; j-- {
+			if isDuplicate(transactions[i], transactions[j]) {
+				transactions[i].IsDuplicate = true
+				transactions[j].IsDuplicate = true
+				break
+			}
+		}
+	}
+}
+
+func isDuplicate(t1, t2 *Transaction) bool {
+	return t1.Type == t2.Type &&
+		t1.Account == t2.Account &&
+		math.Abs(t1.Amount-t2.Amount) < 0.0001 && // float comparison
+		t1.Category == t2.Category &&
+		t1.Description == t2.Description
+}
 
 type TransactionType string
 
@@ -75,13 +102,14 @@ type Transaction struct {
 	Category    string
 	Amount      float64
 	Description string
+	IsDuplicate bool
 }
 
 type TransactionField string
 
 var AllTransactionFields = func() []TransactionField {
 	fields := []TransactionField{}
-	t := reflect.TypeOf(Transaction{})
+	t := reflect.TypeFor[Transaction]()
 	for i := range t.NumField() {
 		fields = append(fields, TransactionField(t.Field(i).Name))
 	}

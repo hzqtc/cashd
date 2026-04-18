@@ -15,6 +15,7 @@ const (
 	txnColCategory
 	txnColDesc
 	txnColAmount
+	txnColIsDup
 
 	totalNumTxnColumns
 )
@@ -59,6 +60,8 @@ func (c txnColumn) getColumnData(a any) any {
 		return txn.Description
 	case txnColAmount:
 		return txn.Amount
+	case txnColIsDup:
+		return txn.IsDuplicate
 	default:
 		return ""
 	}
@@ -80,6 +83,8 @@ func (c txnColumn) String() string {
 		return "Description"
 	case txnColAmount:
 		return "Amount"
+	case txnColIsDup:
+		return "Dup"
 	default:
 		return "Unknown"
 	}
@@ -93,6 +98,7 @@ var txnColWidthMap = map[txnColumn]int{
 	txnColCategory: categoryColWidth,
 	txnColDesc:     descColWidth,
 	txnColAmount:   amountColWidth,
+	txnColIsDup:    isDupColWidth,
 }
 
 var TxnTableWidth = func() int {
