@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -107,18 +106,25 @@ type Transaction struct {
 
 type TransactionField string
 
-var AllTransactionFields = func() []TransactionField {
-	fields := []TransactionField{}
-	t := reflect.TypeFor[Transaction]()
-	for i := range t.NumField() {
-		name := t.Field(i).Name
-		if name == "IsDuplicate" {
-			continue
-		}
-		fields = append(fields, TransactionField(name))
-	}
-	return fields
-}()
+const (
+	FieldDate        TransactionField = "Date"
+	FieldType        TransactionField = "Type"
+	FieldAccountType TransactionField = "AccountType"
+	FieldAccount     TransactionField = "Account"
+	FieldCategory    TransactionField = "Category"
+	FieldAmount      TransactionField = "Amount"
+	FieldDescription TransactionField = "Description"
+)
+
+var AllTransactionFields = []TransactionField{
+	FieldDate,
+	FieldType,
+	FieldAccountType,
+	FieldAccount,
+	FieldCategory,
+	FieldAmount,
+	FieldDescription,
+}
 
 func (t *TransactionField) UnmarshalJSON(data []byte) error {
 	var s string

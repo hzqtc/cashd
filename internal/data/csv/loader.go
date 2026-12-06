@@ -86,7 +86,7 @@ func readCsv(filePath string, cfg *config) ([]*data.Transaction, error) {
 	}
 	// Check each field has an index except for AccountType which can be inferred from Account
 	for _, field := range data.AllTransactionFields {
-		if _, ok := colIndexes[field]; field != "AccountType" && !ok {
+		if _, ok := colIndexes[field]; field != data.FieldAccountType && !ok {
 			return nil, fmt.Errorf("failed to parse CSV from %s: unable to locate column for transaction field %s", filePath, field)
 		}
 	}

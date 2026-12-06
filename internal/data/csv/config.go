@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"reflect"
 	"time"
 
 	"github.com/spf13/pflag"
@@ -41,14 +40,20 @@ func getConfig() *config {
 		panic(fmt.Sprintf("Error unmarshaling CSV config: %v", err))
 	}
 
-	cv := reflect.ValueOf(&c).Elem()
-	dv := reflect.ValueOf(defaultConfig).Elem()
-	for i := 0; i < cv.NumField(); i++ {
-		f := cv.Field(i)
-		if f.IsZero() {
-			// Backfill missing config fields using the default
-			f.Set(dv.Field(i))
-		}
+	if c.Columns == nil {
+		c.Columns = defaultConfig.Columns
+	}
+	if c.DateFormats == nil {
+		c.DateFormats = defaultConfig.DateFormats
+	}
+	if c.TxnTypeMappings == nil {
+		c.TxnTypeMappings = defaultConfig.TxnTypeMappings
+	}
+	if c.AccountTypeMappings == nil {
+		c.AccountTypeMappings = defaultConfig.AccountTypeMappings
+	}
+	if c.AccountTypeFromName == nil {
+		c.AccountTypeFromName = defaultConfig.AccountTypeFromName
 	}
 
 	return &c
