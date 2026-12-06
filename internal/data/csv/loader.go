@@ -21,7 +21,6 @@ func init() {
 
 func (s CsvDataSource) LoadTransactions() ([]*data.Transaction, error) {
 	allTxns := []*data.Transaction{}
-	txnChan := make(chan []*data.Transaction)
 
 	resolvedFilePaths := []string{}
 	for _, pattern := range csvFiles {
@@ -35,6 +34,7 @@ func (s CsvDataSource) LoadTransactions() ([]*data.Transaction, error) {
 		return []*data.Transaction{}, nil
 	}
 
+	txnChan := make(chan []*data.Transaction, len(resolvedFilePaths))
 	errChan := make(chan error, len(resolvedFilePaths))
 
 	for _, filePath := range resolvedFilePaths {

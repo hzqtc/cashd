@@ -4,6 +4,7 @@ import (
 	"cashd/internal/data"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"reflect"
 	"time"
@@ -28,7 +29,9 @@ type config struct {
 
 func getConfig() *config {
 	if csvConfigFlag == "" {
-		return defaultConfig
+		c := *defaultConfig
+		c.ColumnIndexes = maps.Clone(defaultConfig.ColumnIndexes)
+		return &c
 	}
 
 	fileContent, err := os.ReadFile(csvConfigFlag)
@@ -51,6 +54,7 @@ func getConfig() *config {
 			f.Set(dv.Field(i))
 		}
 	}
+	c.ColumnIndexes = maps.Clone(c.ColumnIndexes)
 
 	return &c
 }
