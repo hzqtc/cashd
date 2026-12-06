@@ -244,6 +244,8 @@ func compareAny(a, b any, sortDir sortDirection) bool {
 		inOrder = a.(int) < b.(int)
 	case float64:
 		inOrder = a.(float64) < b.(float64)
+	case bool:
+		inOrder = !a.(bool) && b.(bool)
 	case time.Time:
 		inOrder = a.(time.Time).Before(b.(time.Time))
 	default:
