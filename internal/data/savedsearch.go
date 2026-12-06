@@ -38,7 +38,9 @@ func LoadSavedSearches() ([]SavedSearch, error) {
 	data, err := os.ReadFile(savedSearchPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return []SavedSearch{}, nil
+			searches = []SavedSearch{}
+			loaded = true
+			return searches, nil
 		}
 		return nil, fmt.Errorf("failed to read saved searches file: %w", err)
 	}
@@ -62,11 +64,11 @@ func saveSavedSearches(s []SavedSearch) error {
 		return fmt.Errorf("failed to marshal saved searches: %w", err)
 	}
 
-	if err := os.MkdirAll(savedSearchDir, 0755); err == nil {
-		if err := os.WriteFile(savedSearchPath, data, 0644); err != nil {
-			// Log caching error but don't fail the request
-			log.Printf("Failed to write to %s: %+v", savedSearchPath, err)
-		}
+	if err := os.MkdirAll(savedSearchDir, 0755); err != nil {
+		return fmt.Errorf("failed to create saved searches directory %s: %w", savedSearchDir, err)
+	}
+	if err := os.WriteFile(savedSearchPath, data, 0644); err != nil {
+		return fmt.Errorf("failed to write saved searches to %s: %w", savedSearchPath, err)
 	}
 
 	return nil
@@ -74,7 +76,9 @@ func saveSavedSearches(s []SavedSearch) error {
 
 func AddOrUpdateSavedSearch(name, query string) error {
 	if !loaded {
-		LoadSavedSearches()
+		if _, err := LoadSavedSearches(); err != nil {
+			return err
+		}
 	}
 
 	found := false
@@ -100,16 +104,22 @@ func AddOrUpdateSavedSearch(name, query string) error {
 
 func DeleteSavedSearch(name string) error {
 	if !loaded {
-		LoadSavedSearches()
+		if _, err := LoadSavedSearches(); err != nil {
+			return err
+		}
 	}
 
-	var updatedSearches []SavedSearch
+	updatedSearches := make([]SavedSearch, 0, len(searches))
 	for _, s := range searches {
 		if s.Name != name {
 			updatedSearches = append(updatedSearches, s)
 		}
 	}
 
-	return saveSavedSearches(updatedSearches)
+	if err := saveSavedSearches(updatedSearches); err != nil {
+		return err
+	}
+	searches = updatedSearches
+	return nil
 }
 
