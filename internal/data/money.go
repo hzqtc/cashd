@@ -20,13 +20,18 @@ func FormatMoneyInteger(amount float64) string {
 // Insert commas into integer on every 3 digits
 // 1234 => 1,234; 1234567 => 1,234,567
 func formatInteger(integer string) string {
-	formattedInteger := ""
+	sign := ""
+	if strings.HasPrefix(integer, "-") {
+		sign = "-"
+		integer = integer[1:]
+	}
+	var b strings.Builder
+	b.WriteString(sign)
 	for i, r := range integer {
 		if i > 0 && (len(integer)-i)%3 == 0 {
-			formattedInteger += ","
+			b.WriteByte(',')
 		}
-		formattedInteger += string(r)
+		b.WriteRune(r)
 	}
-	return formattedInteger
-
+	return b.String()
 }
