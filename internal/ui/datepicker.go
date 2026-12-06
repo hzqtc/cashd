@@ -217,7 +217,7 @@ func (m *DatePickerModel) updateIncrement(newInc date.Increment) tea.Cmd {
 	m.inc = newInc
 	if m.inc == date.AllTime {
 		m.startDate = m.minDate
-		m.endDate = m.maxDate
+		m.endDate = m.maxDate.AddDate(0, 0, 1)
 	} else {
 		// Snap start and end dates to increment
 		m.startDate = m.inc.FirstDayInIncrement(m.startDate)
