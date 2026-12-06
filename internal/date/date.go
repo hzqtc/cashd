@@ -76,7 +76,7 @@ func firstDayOfWeek(date time.Time) time.Time {
 
 	// ISO 8601: Week 1 is the week with the first Thursday of the year
 	// Start with Jan 4th (guaranteed to be in week 1)
-	jan4 := time.Date(year, time.January, 4, 0, 0, 0, 0, time.UTC)
+	jan4 := time.Date(year, time.January, 4, 0, 0, 0, 0, date.Location())
 
 	// Get the ISO weekday of Jan 4th (Monday=1, Sunday=7)
 	isoWeekday := int(jan4.Weekday())

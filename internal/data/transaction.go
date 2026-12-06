@@ -281,7 +281,7 @@ func parseDateKeyword(kw string) (matchOp, string) {
 
 func parseDate(dateStr string) *time.Time {
 	for _, f := range dateFormats {
-		if d, err := time.Parse(f, dateStr); err == nil {
+		if d, err := time.ParseInLocation(f, dateStr, time.Local); err == nil {
 			return &d
 		}
 	}

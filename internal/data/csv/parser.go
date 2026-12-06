@@ -61,7 +61,7 @@ func parseCsvRecord(segments []string, config *config) *data.Transaction {
 				var parsed time.Time
 				var err error
 				for _, format := range config.DateFormats {
-					parsed, err = time.Parse(format, value)
+					parsed, err = time.ParseInLocation(format, value, time.Local)
 					if err == nil {
 						break
 					}
