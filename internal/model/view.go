@@ -38,21 +38,9 @@ func (m Model) View() string {
 			m.summary.View(),
 		)
 	case ui.AccountView:
-		body = lipgloss.JoinVertical(lipgloss.Left,
-			lipgloss.JoinHorizontal(lipgloss.Top,
-				m.accountTable.View(),
-				m.accountInsights.View(),
-			),
-			m.accountChart.View(),
-		)
+		body = m.accountView.View()
 	case ui.CategoryView:
-		body = lipgloss.JoinVertical(lipgloss.Left,
-			lipgloss.JoinHorizontal(lipgloss.Top,
-				m.categoryTable.View(),
-				m.categoryInsights.View(),
-			),
-			m.categoryChart.View(),
-		)
+		body = m.categoryView.View()
 	}
 
 	views := []string{top, body}
@@ -80,12 +68,7 @@ func (m *Model) updateLayout() {
 	searchInputHeight := lipgloss.Height(m.searchInput.View())
 	m.transactionTable.SetDimensions(ui.TxnTableWidth, bodyHeight-searchInputHeight)
 	m.summary.SetDimensions(max(30, m.width-ui.TxnTableWidth-4), bodyHeight)
-	// Account view components
-	m.accountTable.SetDimensions(ui.AccountTableWidth, insightsHeight)
-	m.accountInsights.SetDimension(max(30, m.width-ui.AccountTableWidth-4), insightsHeight)
-	m.accountChart.SetDimension(m.width-4, bodyHeight-m.accountInsights.Height()-2)
-	// Category view components
-	m.categoryTable.SetDimensions(ui.CategoryTableWidth, insightsHeight)
-	m.categoryInsights.SetDimension(max(30, m.width-ui.CategoryTableWidth-4), insightsHeight)
-	m.categoryChart.SetDimension(m.width-4, bodyHeight-m.categoryInsights.Height()-2)
+	// Account & Category view components
+	m.accountView.SetLayout(m.width, bodyHeight)
+	m.categoryView.SetLayout(m.width, bodyHeight)
 }

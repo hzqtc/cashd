@@ -11,24 +11,6 @@ import (
 // Return if the Transaction matches the aggregation requirements
 type matchFunc func(*data.Transaction) bool
 
-func aggregateByAccount(transactions []*data.Transaction, aggLevel date.Increment, accountName string) []*ui.TsChartEntry {
-	return aggregate(
-		transactions,
-		aggLevel,
-		func(t *data.Transaction) bool {
-			return accountName == ui.AccountNameTotal || t.Account == accountName
-		})
-}
-
-func aggregateByCategory(transactions []*data.Transaction, aggLevel date.Increment, categoryName string) []*ui.TsChartEntry {
-	return aggregate(
-		transactions,
-		aggLevel,
-		func(t *data.Transaction) bool {
-			return t.Category == categoryName
-		})
-}
-
 func aggregate(transactions []*data.Transaction, aggLevel date.Increment, matches matchFunc) []*ui.TsChartEntry {
 	// Store aggregated results in a map for easier access by date
 	// It's critical to use pointers to update entries

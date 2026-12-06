@@ -35,12 +35,8 @@ type Model struct {
 	searchInput      ui.SearchInputModel
 	transactionTable ui.SortableTableModel
 	summary          ui.SummaryModel
-	accountTable     ui.SortableTableModel
-	accountInsights  ui.InsightsModel
-	accountChart     ui.TimeSeriesChartModel
-	categoryTable    ui.SortableTableModel
-	categoryInsights ui.InsightsModel
-	categoryChart    ui.TimeSeriesChartModel
+	accountView      analyticsView
+	categoryView     analyticsView
 	help             ui.HelpModel
 
 	globalQuit     key.Binding
@@ -60,12 +56,8 @@ func NewModel() Model {
 		navBar:           ui.NewNavBarModel(),
 		summary:          ui.NewSummaryModel(),
 		searchInput:      ui.NewSearchInputModel(),
-		accountTable:     ui.NewAccountTableModel(),
-		accountInsights:  ui.NewInsightsModel(),
-		accountChart:     ui.NewTimeSeriesChartModel(),
-		categoryTable:    ui.NewCategoryTableModel(),
-		categoryInsights: ui.NewInsightsModel(),
-		categoryChart:    ui.NewTimeSeriesChartModel(),
+		accountView:      newAccountView(),
+		categoryView:     newCategoryView(),
 		help:             ui.NewHelpModel(),
 
 		globalQuit:     key.NewBinding(key.WithKeys("ctrl+c")),
@@ -94,13 +86,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 		// Send key to the active view
-		switch m.navBar.ViewMode() {
-		case ui.TransactionView:
-			cmds = append(cmds, m.processTransactionViewKeys(msg))
-		case ui.AccountView:
-			cmds = append(cmds, m.processAccountViewKeys(msg))
-		case ui.CategoryView:
-			cmds = append(cmds, m.processCategoryViewKeys(msg))
+		if key.Matches(msg, m.toggleHelp) {
+			m.help.ToggleVisibility()
+			m.updateLayout()
+		} else {
+			switch m.navBar.ViewMode() {
+			case ui.TransactionView:
+				cmds = append(cmds, m.processTransactionViewKeys(msg))
+			case ui.AccountView:
+				cmds = append(cmds, m.accountView.Update(msg))
+			case ui.CategoryView:
+				cmds = append(cmds, m.categoryView.Update(msg))
+			}
 		}
 		// Global components always process key events
 		m.datePicker, cmd = m.datePicker.Update(msg)
@@ -113,8 +110,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.allTransactions = msg.transactions
 		m.updateDatePickerLimits()
 		cmds = append(cmds, m.filterTransactions())
-		m.onSelectedAccountChanged()
-		m.onSelectedCategoryChanged()
+		m.refreshAnalyticsViews()
 
 	case dataLoadingErrorMsg:
 		cmds = append(cmds, m.loadingScreen.Stop())
@@ -122,19 +118,22 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case ui.DateRangeChangedMsg:
 		cmds = append(cmds, m.filterTransactions())
-		m.updateAccountInsights()
-		m.updateCategoryInsights()
+		dateRange := m.datePicker.ViewDateRange()
+		m.accountView.UpdateInsights(m.viewTransactions, dateRange)
+		m.categoryView.UpdateInsights(m.viewTransactions, dateRange)
+		m.updateLayout()
 
 	case ui.DateIncrementChangedMsg:
-		m.onSelectedAccountChanged()
-		m.onSelectedCategoryChanged()
+		m.refreshAnalyticsViews()
 
 	case ui.TableSelectionChangedMsg:
 		switch msg.TableName {
 		case ui.AccountTableName:
-			m.onSelectedAccountChanged()
+			m.accountView.OnSelectionChanged(m.allTransactions, m.viewTransactions, m.datePicker.Inc(), m.datePicker.ViewDateRange())
+			m.updateLayout()
 		case ui.CategoryTableName:
-			m.onSelectedCategoryChanged()
+			m.categoryView.OnSelectionChanged(m.allTransactions, m.viewTransactions, m.datePicker.Inc(), m.datePicker.ViewDateRange())
+			m.updateLayout()
 		}
 
 	case ui.SearchMsg:
@@ -166,50 +165,17 @@ func (m *Model) processSearchInputKeys(msg tea.KeyMsg) tea.Cmd {
 }
 
 func (m *Model) processTransactionViewKeys(msg tea.KeyMsg) tea.Cmd {
-	var cmd tea.Cmd
-
 	if key.Matches(msg, m.clearSearch) {
 		m.searchInput.Blur()
 		return m.searchInput.Clear()
-	} else {
-		switch {
-		case key.Matches(msg, m.activateSearch):
-			m.searchInput.Focus()
-		case key.Matches(msg, m.toggleHelp):
-			m.help.ToggleVisibility()
-			m.updateLayout()
-		default:
-			m.transactionTable, cmd = m.transactionTable.Update(msg)
-			return cmd
-		}
 	}
-	return nil
-}
-
-func (m *Model) processAccountViewKeys(msg tea.KeyMsg) tea.Cmd {
-	switch {
-	case key.Matches(msg, m.toggleHelp):
-		m.help.ToggleVisibility()
-		m.updateLayout()
-	default:
-		var cmd tea.Cmd
-		m.accountTable, cmd = m.accountTable.Update(msg)
-		return cmd
+	if key.Matches(msg, m.activateSearch) {
+		m.searchInput.Focus()
+		return nil
 	}
-	return nil
-}
-
-func (m *Model) processCategoryViewKeys(msg tea.KeyMsg) tea.Cmd {
-	switch {
-	case key.Matches(msg, m.toggleHelp):
-		m.help.ToggleVisibility()
-		m.updateLayout()
-	default:
-		var cmd tea.Cmd
-		m.categoryTable, cmd = m.categoryTable.Update(msg)
-		return cmd
-	}
-	return nil
+	var cmd tea.Cmd
+	m.transactionTable, cmd = m.transactionTable.Update(msg)
+	return cmd
 }
 
 func (m *Model) updateDatePickerLimits() {
@@ -246,8 +212,8 @@ func (m *Model) filterTransactions() tea.Cmd {
 
 	return tea.Batch(
 		m.updateTransactionTable(),
-		m.accountTable.SetTransactions(m.viewTransactions),
-		m.categoryTable.SetTransactions(m.viewTransactions),
+		m.accountView.SetTransactions(m.viewTransactions),
+		m.categoryView.SetTransactions(m.viewTransactions),
 	)
 }
 
@@ -278,34 +244,12 @@ func (m *Model) searchTransactions() []*data.Transaction {
 	}
 }
 
-func (m *Model) onSelectedAccountChanged() {
-	if m.accountTable.Selected() == "" {
-		return
-	}
-
-	entries := aggregateByAccount(m.allTransactions, m.datePicker.Inc(), m.accountTable.Selected())
-	m.accountChart.SetEntries(
-		getTimeSeriesChartName(m.datePicker.Inc(), m.accountTable.Selected()),
-		entries,
-		m.datePicker.Inc(),
-	)
-
-	m.updateAccountInsights()
-}
-
-func (m *Model) onSelectedCategoryChanged() {
-	if m.categoryTable.Selected() == "" {
-		return
-	}
-
-	entries := aggregateByCategory(m.allTransactions, m.datePicker.Inc(), m.categoryTable.Selected())
-	m.categoryChart.SetEntries(
-		getTimeSeriesChartName(m.datePicker.Inc(), m.categoryTable.Selected()),
-		entries,
-		m.datePicker.Inc(),
-	)
-
-	m.updateCategoryInsights()
+func (m *Model) refreshAnalyticsViews() {
+	inc := m.datePicker.Inc()
+	dateRange := m.datePicker.ViewDateRange()
+	m.accountView.OnSelectionChanged(m.allTransactions, m.viewTransactions, inc, dateRange)
+	m.categoryView.OnSelectionChanged(m.allTransactions, m.viewTransactions, inc, dateRange)
+	m.updateLayout()
 }
 
 func getTimeSeriesChartName(inc date.Increment, name string) string {
@@ -314,20 +258,6 @@ func getTimeSeriesChartName(inc date.Increment, name string) string {
 		incStr = string(date.Annually)
 	}
 	return fmt.Sprintf("%s time series: %s", incStr, name)
-}
-
-func (m *Model) updateAccountInsights() {
-	m.accountInsights.SetTransactionsWithAccount(m.viewTransactions, m.accountTable.Selected())
-	m.accountInsights.SetName(fmt.Sprintf("%s insights: %s", m.accountTable.Selected(), m.datePicker.ViewDateRange()))
-
-	m.updateLayout()
-}
-
-func (m *Model) updateCategoryInsights() {
-	m.categoryInsights.SetTransactionsWithCategory(m.viewTransactions, m.categoryTable.Selected())
-	m.categoryInsights.SetName(fmt.Sprintf("%s insights: %s", m.categoryTable.Selected(), m.datePicker.ViewDateRange()))
-
-	m.updateLayout()
 }
 
 func loadTransactions() tea.Cmd {
