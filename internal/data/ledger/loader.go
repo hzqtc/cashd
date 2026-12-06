@@ -11,7 +11,7 @@ import (
 
 type LedgerDataSource struct{}
 
-var ledgerFilePath string = func() string {
+func getLedgerFilePath() string {
 	if ledgerFileFlag != "" {
 		return ledgerFileFlag
 	} else if env := os.Getenv("LEDGER_FILE"); env != "" {
@@ -21,7 +21,7 @@ var ledgerFilePath string = func() string {
 	} else {
 		return ""
 	}
-}()
+}
 
 var ledgerFileFlag string
 
@@ -32,6 +32,7 @@ func init() {
 func (l LedgerDataSource) LoadTransactions() ([]*data.Transaction, error) {
 	commands := []string{"ledger", "hledger"}
 
+	ledgerFilePath := getLedgerFilePath()
 	for _, cmd := range commands {
 		cmd := exec.Command(cmd, "-f", ledgerFilePath, "print")
 
@@ -70,5 +71,5 @@ func (l LedgerDataSource) Preferred() bool {
 }
 
 func (l LedgerDataSource) Enabled() bool {
-	return ledgerFilePath != ""
+	return getLedgerFilePath() != ""
 }
