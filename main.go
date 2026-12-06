@@ -4,8 +4,10 @@ import (
 	"cashd/internal/model"
 	_ "embed"
 	"fmt"
+	"io"
 	"log"
 	"os"
+	"path/filepath"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/pflag"
@@ -33,13 +35,16 @@ func main() {
 		os.Exit(0)
 	}
 
-	f, err := os.OpenFile("/tmp/cashd.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	logPath := filepath.Join(os.TempDir(), "cashd.log")
+	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
 	if err != nil {
-		fmt.Printf("failed to create log file: %v", err)
+		fmt.Fprintf(os.Stderr, "failed to create log file: %v\n", err)
+		log.SetOutput(io.Discard)
+	} else {
+		defer f.Close()
+		// Send log output to the file
+		log.SetOutput(f)
 	}
-	defer f.Close()
-	// Send log output to the file
-	log.SetOutput(f)
 
 	opts := []tea.ProgramOption{tea.WithAltScreen()}
 	if *flagDebug {
