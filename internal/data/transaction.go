@@ -111,7 +111,11 @@ var AllTransactionFields = func() []TransactionField {
 	fields := []TransactionField{}
 	t := reflect.TypeFor[Transaction]()
 	for i := range t.NumField() {
-		fields = append(fields, TransactionField(t.Field(i).Name))
+		name := t.Field(i).Name
+		if name == "IsDuplicate" {
+			continue
+		}
+		fields = append(fields, TransactionField(name))
 	}
 	return fields
 }()
