@@ -11,13 +11,13 @@ import (
 	"time"
 )
 
-func parseCsvRecord(segments []string, config *config) *data.Transaction {
+func parseCsvRecord(segments []string, config *config, colIndexes map[data.TransactionField]int) *data.Transaction {
 	txn := data.Transaction{}
 	// Get reflect.Value of the struct pointer
 	v := reflect.ValueOf(&txn).Elem()
 
 	for _, f := range data.AllTransactionFields {
-		index, ok := config.ColumnIndexes[f]
+		index, ok := colIndexes[f]
 		if !ok {
 			if f == "AccountType" {
 				// Allow AccountType to be missing from CSV since we'd try to infer it from AccountName

@@ -4,7 +4,6 @@ import (
 	"cashd/internal/data"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"os"
 	"reflect"
 	"time"
@@ -20,7 +19,6 @@ func init() {
 
 type config struct {
 	Columns             map[string]data.TransactionField `json:"columns"`
-	ColumnIndexes       map[data.TransactionField]int    `json:"column_indexes"`
 	DateFormats         []string                         `json:"date_formats"`
 	TxnTypeMappings     map[string]data.TransactionType  `json:"transaction_types"`
 	AccountTypeMappings map[string]data.AccountType      `json:"account_types"`
@@ -29,9 +27,7 @@ type config struct {
 
 func getConfig() *config {
 	if csvConfigFlag == "" {
-		c := *defaultConfig
-		c.ColumnIndexes = maps.Clone(defaultConfig.ColumnIndexes)
-		return &c
+		return defaultConfig
 	}
 
 	fileContent, err := os.ReadFile(csvConfigFlag)
@@ -54,14 +50,12 @@ func getConfig() *config {
 			f.Set(dv.Field(i))
 		}
 	}
-	c.ColumnIndexes = maps.Clone(c.ColumnIndexes)
 
 	return &c
 }
 
 var defaultConfig = func() *config {
 	c := &config{
-		ColumnIndexes: map[data.TransactionField]int{},
 		DateFormats: []string{
 			time.DateOnly,
 			time.DateTime,

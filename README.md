@@ -199,7 +199,6 @@ Here's an example of the structure:
 ### 📝 Config Fields:
 
 - `columns`: A map where keys are the actual column headers in your CSV file, and values are the corresponding internal `TransactionField` names (`Date`, `Type`, `AccountType`, `Account`, `Category`, `Amount`, `Description`).
-- `column_indexes` (Optional): A map where keys are `TransactionField` names and values are the 0-based index of the column in your CSV. If not provided, `cashd` will attempt to infer column indexes from the `columns` mapping and the CSV header.
 - `date_formats`: An array of Go time format strings that `cashd` will attempt to use when parsing the `Date` column. The first format that successfully parses the date will be used.
 - `transaction_types`: A map where keys are string values found in your CSV's "Type" column, and values are the internal `TransactionType` (`Income` or `Expense`). This allows `cashd` to understand various representations of income and expense in your data.
 - `account_types`: A map where keys are string values found in your CSV's "AccountType" column, and values are the internal `AccountType` (`Cash`, `Bank Account`, `Credit Card`).
