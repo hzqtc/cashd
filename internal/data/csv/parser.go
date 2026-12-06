@@ -41,11 +41,11 @@ func parseCsvRecord(segments []string, config *config) *data.Transaction {
 				}
 				field.Set(reflect.ValueOf(data.TransactionType(txnType)))
 			} else if field.Type().Name() == "AccountType" {
-				txnType, ok := config.AccountTypeMappings[strings.ToLower(value)]
+				acctType, ok := config.AccountTypeMappings[strings.ToLower(value)]
 				if !ok {
 					panic(fmt.Sprintf("parse CSV failed: account type %s not recognized", value))
 				}
-				field.Set(reflect.ValueOf(data.TransactionType(txnType)))
+				field.Set(reflect.ValueOf(acctType))
 			} else {
 				field.SetString(value)
 			}
