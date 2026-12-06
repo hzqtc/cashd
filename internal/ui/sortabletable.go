@@ -3,23 +3,12 @@ package ui
 import (
 	"cashd/internal/data"
 	"fmt"
-	"time"
+	"sort"
 
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/table"
 	tea "github.com/charmbracelet/bubbletea"
 )
-
-type column interface {
-	index() int
-	rightAligned() bool
-	isSortable() bool
-	width() int
-	nextColumn() column
-	prevColumn() column
-	getColumnData(any) any
-	String() string
-}
 
 type sortDirection int
 
@@ -28,21 +17,36 @@ const (
 	sortDesc
 )
 
-// tableDataSorter is a function that returns sorted table data
-type tableDataSorter func(sortCol column, sortDir sortDirection) []any
+type columnDef[T any] struct {
+	title        string
+	width        int
+	rightAligned bool
+	format       func(T) string
+	less         func(a, b T) bool // nil means column is not sortable
+}
 
-// tableDataProvider is a function that takes transactions as input, and return a TableDataSorter
-type tableDataProvider func(transactions []*data.Transaction) tableDataSorter
+type tableColMeta struct {
+	title        string
+	width        int
+	rightAligned bool
+	sortable     bool
+}
 
-// Return a unique string as the row's id
-type rowIdentifier func(table.Row) string
+type tableConfig[T any] struct {
+	columns        []columnDef[T]
+	buildItems     func([]*data.Transaction) []T
+	pinTop         func(T) bool // optional: keeps matching rows pinned at the top regardless of sort
+	rowId          func(table.Row) string
+	defaultSortCol int
+	defaultSortDir sortDirection
+}
 
-type tableConfig struct {
-	columns           []column
-	dataProvider      tableDataProvider
-	rowId             rowIdentifier
-	defaultSortColumn column
-	defaultSortDir    sortDirection
+func calcTableWidth[T any](cols []columnDef[T]) int {
+	total := 0
+	for _, c := range cols {
+		total += c.width + 2
+	}
+	return total
 }
 
 type TableSelectionChangedMsg struct {
@@ -52,11 +56,11 @@ type TableSelectionChangedMsg struct {
 
 type SortableTableModel struct {
 	name          string
-	columns       []column
-	dataProvider  tableDataProvider
-	dataSorter    tableDataSorter
-	rowId         rowIdentifier
-	sortColumn    column
+	columns       []tableColMeta
+	setData       func([]*data.Transaction)
+	renderRows    func(sortCol int, sortDir sortDirection) []table.Row
+	rowId         func(table.Row) string
+	sortCol       int
 	sortDirection sortDirection
 	table         table.Model
 
@@ -65,14 +69,66 @@ type SortableTableModel struct {
 	reverseSort key.Binding
 }
 
-func newSortableTableModel(name string, config tableConfig) SortableTableModel {
+func newSortableTableModel[T any](name string, cfg tableConfig[T]) SortableTableModel {
+	metas := make([]tableColMeta, len(cfg.columns))
+	for i, c := range cfg.columns {
+		metas[i] = tableColMeta{
+			title:        c.title,
+			width:        c.width,
+			rightAligned: c.rightAligned,
+			sortable:     c.less != nil,
+		}
+	}
+
+	var items []T
+	var hasData bool
+
 	m := SortableTableModel{
 		name:          name,
-		columns:       config.columns,
-		dataProvider:  config.dataProvider,
-		rowId:         config.rowId,
-		sortColumn:    config.defaultSortColumn,
-		sortDirection: config.defaultSortDir,
+		columns:       metas,
+		rowId:         cfg.rowId,
+		sortCol:       cfg.defaultSortCol,
+		sortDirection: cfg.defaultSortDir,
+
+		setData: func(transactions []*data.Transaction) {
+			items = cfg.buildItems(transactions)
+			hasData = true
+		},
+		renderRows: func(sortCol int, sortDir sortDirection) []table.Row {
+			if !hasData {
+				return nil
+			}
+			less := cfg.columns[sortCol].less
+			if less != nil {
+				sort.SliceStable(items, func(i, j int) bool {
+					a, b := items[i], items[j]
+					if cfg.pinTop != nil {
+						aPin, bPin := cfg.pinTop(a), cfg.pinTop(b)
+						if aPin != bPin {
+							return aPin
+						}
+					}
+					if sortDir == sortDesc {
+						return less(b, a)
+					}
+					return less(a, b)
+				})
+			}
+
+			rows := make([]table.Row, len(items))
+			for i, item := range items {
+				row := make([]string, len(cfg.columns))
+				for j, col := range cfg.columns {
+					cell := col.format(item)
+					if col.rightAligned {
+						cell = fmt.Sprintf("%*s", col.width, cell)
+					}
+					row[j] = cell
+				}
+				rows[i] = table.Row(row)
+			}
+			return rows
+		},
 
 		sortNext:    key.NewBinding(key.WithKeys("s")),
 		sortPrev:    key.NewBinding(key.WithKeys("S")),
@@ -87,21 +143,20 @@ func newSortableTableModel(name string, config tableConfig) SortableTableModel {
 }
 
 func (m *SortableTableModel) getTableColumns() []table.Column {
-	tableCols := []table.Column{}
-	for _, col := range m.columns {
-		title := col.String()
-		width := col.width()
-		if col == m.sortColumn {
+	tableCols := make([]table.Column, len(m.columns))
+	for i, col := range m.columns {
+		title := col.title
+		if i == m.sortCol {
 			if m.sortDirection == sortAsc {
 				title = "↑ " + title
 			} else {
 				title = "↓ " + title
 			}
 		}
-		if col.rightAligned() {
-			title = fmt.Sprintf("%*s", width, title)
+		if col.rightAligned {
+			title = fmt.Sprintf("%*s", col.width, title)
 		}
-		tableCols = append(tableCols, table.Column{Title: title, Width: width})
+		tableCols[i] = table.Column{Title: title, Width: col.width}
 	}
 	return tableCols
 }
@@ -130,9 +185,8 @@ func (m SortableTableModel) Update(msg tea.Msg) (SortableTableModel, tea.Cmd) {
 func (m *SortableTableModel) Selected() string {
 	if row := m.table.SelectedRow(); row != nil && m.rowId != nil {
 		return m.rowId(row)
-	} else {
-		return ""
 	}
+	return ""
 }
 
 func (m *SortableTableModel) sendSelectionChangedMsg() tea.Cmd {
@@ -145,20 +199,22 @@ func (m *SortableTableModel) sendSelectionChangedMsg() tea.Cmd {
 }
 
 func (m *SortableTableModel) sortNextColumn() {
-	newCol := m.sortColumn.nextColumn()
-	for !newCol.isSortable() {
-		newCol = newCol.nextColumn()
+	n := len(m.columns)
+	next := (m.sortCol + 1) % n
+	for !m.columns[next].sortable {
+		next = (next + 1) % n
 	}
-	m.sortColumn = newCol
+	m.sortCol = next
 	m.updateSorting()
 }
 
 func (m *SortableTableModel) sortPrevColumn() {
-	newCol := m.sortColumn.prevColumn()
-	for !newCol.isSortable() {
-		newCol = newCol.prevColumn()
+	n := len(m.columns)
+	prev := (m.sortCol - 1 + n) % n
+	for !m.columns[prev].sortable {
+		prev = (prev - 1 + n) % n
 	}
-	m.sortColumn = newCol
+	m.sortCol = prev
 	m.updateSorting()
 }
 
@@ -187,74 +243,16 @@ func (m *SortableTableModel) SetDimensions(width, height int) {
 
 func (m *SortableTableModel) SetTransactions(transactions []*data.Transaction) tea.Cmd {
 	selected := m.Selected()
-	m.dataSorter = m.dataProvider(transactions)
+	m.setData(transactions)
 	m.updateRows()
 	if m.Selected() != selected {
 		return m.sendSelectionChangedMsg()
-	} else {
-		return nil
 	}
+	return nil
 }
 
 func (m *SortableTableModel) updateRows() {
-	if m.dataSorter == nil {
-		return
-	}
-	m.table.SetRows(getTableRows(m.columns, m.dataSorter(m.sortColumn, m.sortDirection)))
-}
-
-func getTableRows(cols []column, tableData []any) []table.Row {
-	rows := make([]table.Row, len(tableData))
-	for i, item := range tableData {
-		row := []string{}
-		for _, col := range cols {
-			var formattedColData string
-			switch colData := col.getColumnData(item).(type) {
-			case string:
-				formattedColData = colData
-			case int:
-				formattedColData = fmt.Sprintf("%d", colData)
-			case float64:
-				formattedColData = data.FormatMoney(colData)
-			case bool:
-				if colData {
-					formattedColData = "✓"
-				}
-			case time.Time:
-				formattedColData = colData.Format(time.DateOnly)
-			default:
-				panic(fmt.Sprintf("unexpected table data type: %v", colData))
-			}
-			if col.rightAligned() {
-				formattedColData = fmt.Sprintf("%*s", col.width(), formattedColData)
-			}
-			row = append(row, formattedColData)
-		}
-		rows[i] = table.Row(row)
-	}
-	return rows
-}
-
-func compareAny(a, b any, sortDir sortDirection) bool {
-	var inOrder bool
-	switch a.(type) {
-	case string:
-		inOrder = a.(string) < b.(string)
-	case int:
-		inOrder = a.(int) < b.(int)
-	case float64:
-		inOrder = a.(float64) < b.(float64)
-	case bool:
-		inOrder = !a.(bool) && b.(bool)
-	case time.Time:
-		inOrder = a.(time.Time).Before(b.(time.Time))
-	default:
-		panic(fmt.Sprintf("unexpected table data type: %v", a))
-	}
-
-	if sortDir == sortDesc {
-		return !inOrder
-	} else {
-		return inOrder
+	if rows := m.renderRows(m.sortCol, m.sortDirection); rows != nil {
+		m.table.SetRows(rows)
 	}
 }

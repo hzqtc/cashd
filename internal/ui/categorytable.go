@@ -2,116 +2,12 @@ package ui
 
 import (
 	"cashd/internal/data"
-	"sort"
+	"fmt"
 
 	"github.com/charmbracelet/bubbles/table"
 )
 
-type categoryColumn int
-
-const (
-	catColSymbol categoryColumn = iota
-	catColType
-	catColName
-	catColNumTxns
-	catColAmount
-
-	totalNumCatColumns
-)
-
-func (c categoryColumn) index() int {
-	return int(c)
-}
-
-func (c categoryColumn) rightAligned() bool {
-	return c == catColNumTxns || c == catColAmount
-}
-
-func (c categoryColumn) isSortable() bool {
-	return c != catColSymbol
-}
-
-func (c categoryColumn) width() int {
-	return categoryColWidthMap[c]
-}
-
-func (c categoryColumn) nextColumn() column {
-	return column(categoryColumn((int(c) + 1) % int(totalNumCatColumns)))
-}
-
-func (c categoryColumn) prevColumn() column {
-	return column(categoryColumn((int(c) - 1 + int(totalNumCatColumns)) % int(totalNumCatColumns)))
-}
-
-func (c categoryColumn) getColumnData(a any) any {
-	switch category := a.(*categoryInfo); c {
-	case catColSymbol:
-		return category.symbol
-	case catColType:
-		return string(category.catType)
-	case catColName:
-		return category.name
-	case catColNumTxns:
-		return category.numTxns
-	case catColAmount:
-		return category.amount
-	default:
-		return ""
-	}
-}
-
-func (c categoryColumn) String() string {
-	switch c {
-	case catColSymbol:
-		return " "
-	case catColType:
-		return "Type"
-	case catColName:
-		return "Category"
-	case catColNumTxns:
-		return "Txn #"
-	case catColAmount:
-		return "Amount"
-	default:
-		return "Unknown"
-	}
-}
-
-var categoryColWidthMap = map[categoryColumn]int{
-	catColSymbol:  symbolColWidth,
-	catColType:    typeColWidth,
-	catColName:    categoryColWidth,
-	catColNumTxns: numberColWidth,
-	catColAmount:  amountColWidth,
-}
-
-var CategoryTableWidth = func() int {
-	tableWidth := 0
-	for i := range totalNumCatColumns {
-		tableWidth += categoryColWidthMap[categoryColumn(i)] + 2
-	}
-	return tableWidth
-}()
-
 const CategoryTableName = "Category"
-
-func NewCategoryTableModel() SortableTableModel {
-	return newSortableTableModel(CategoryTableName, categoryTableConfig)
-}
-
-var categoryTableConfig = tableConfig{
-	columns: func() []column {
-		cols := []column{}
-		for i := range int(totalNumCatColumns) {
-			cols = append(cols, column(categoryColumn(i)))
-		}
-		return cols
-	}(),
-	dataProvider:      categoryTableDataProvider,
-	rowId:             func(row table.Row) string { return row[catColName] },
-	defaultSortColumn: column(catColName),
-	defaultSortDir:    sortAsc,
-}
 
 type categoryInfo struct {
 	catType data.TransactionType
@@ -121,19 +17,50 @@ type categoryInfo struct {
 	amount  float64
 }
 
-func categoryTableDataProvider(transactions []*data.Transaction) tableDataSorter {
-	categories := getCategoryInfo(transactions)
-	result := make([]any, len(categories))
-	for i, cat := range categories {
-		result[i] = cat
-	}
+var categoryColumns = []columnDef[*categoryInfo]{
+	{
+		title:  " ",
+		width:  symbolColWidth,
+		format: func(c *categoryInfo) string { return c.symbol },
+	},
+	{
+		title:  "Type",
+		width:  typeColWidth,
+		format: func(c *categoryInfo) string { return string(c.catType) },
+		less:   func(a, b *categoryInfo) bool { return a.catType < b.catType },
+	},
+	{
+		title:  "Category",
+		width:  categoryColWidth,
+		format: func(c *categoryInfo) string { return c.name },
+		less:   func(a, b *categoryInfo) bool { return a.name < b.name },
+	},
+	{
+		title:        "Txn #",
+		width:        numberColWidth,
+		rightAligned: true,
+		format:       func(c *categoryInfo) string { return fmt.Sprintf("%d", c.numTxns) },
+		less:         func(a, b *categoryInfo) bool { return a.numTxns < b.numTxns },
+	},
+	{
+		title:        "Amount",
+		width:        amountColWidth,
+		rightAligned: true,
+		format:       func(c *categoryInfo) string { return data.FormatMoney(c.amount) },
+		less:         func(a, b *categoryInfo) bool { return a.amount < b.amount },
+	},
+}
 
-	return func(sortCol column, sortDir sortDirection) []any {
-		sort.Slice(result, func(i, j int) bool {
-			return compareAny(sortCol.getColumnData(result[i]), sortCol.getColumnData(result[j]), sortDir)
-		})
-		return result
-	}
+var CategoryTableWidth = calcTableWidth(categoryColumns)
+
+func NewCategoryTableModel() SortableTableModel {
+	return newSortableTableModel(CategoryTableName, tableConfig[*categoryInfo]{
+		columns:        categoryColumns,
+		buildItems:     getCategoryInfo,
+		rowId:          func(row table.Row) string { return row[2] },
+		defaultSortCol: 2,
+		defaultSortDir: sortAsc,
+	})
 }
 
 // Get category-level stats by aggregating transactions
@@ -153,7 +80,7 @@ func getCategoryInfo(transactions []*data.Transaction) []*categoryInfo {
 		cat.amount += tx.Amount
 	}
 
-	categories := []*categoryInfo{}
+	categories := make([]*categoryInfo, 0, len(categoryMap))
 	for _, c := range categoryMap {
 		categories = append(categories, c)
 	}
