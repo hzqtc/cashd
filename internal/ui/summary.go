@@ -93,12 +93,26 @@ func (m *SummaryModel) resizeCharts() {
 	m.expenseAccountChart.Resize(m.width-2*hPadding, barChartHeight)
 }
 
+func formatSignedMoney(amount float64) string {
+	if amount < 0 {
+		return expenseStyle.Render("-$" + data.FormatMoney(-amount))
+	}
+	return incomeStyle.Render("$" + data.FormatMoney(amount))
+}
+
 func (m SummaryModel) View() string {
 	var s strings.Builder
 	s.WriteString(fmt.Sprintf("Income transactions: %d\n", m.incomeTxnNum))
 	s.WriteString(fmt.Sprintf("Expense transactions: %d\n", m.expenseTxnNum))
 	s.WriteString(fmt.Sprintf("Total income: $%s\n", data.FormatMoney(m.totalIncome)))
 	s.WriteString(fmt.Sprintf("Total expenses: $%s\n", data.FormatMoney(m.totalExpense)))
+	net := m.totalIncome - m.totalExpense
+	if m.totalIncome > 0 {
+		savingsRate := net / m.totalIncome * 100
+		s.WriteString(fmt.Sprintf("Net: %s (%.1f%%)\n", formatSignedMoney(net), savingsRate))
+	} else {
+		s.WriteString(fmt.Sprintf("Net: %s\n", formatSignedMoney(net)))
+	}
 
 	if len(m.transactions) > 0 {
 		s.WriteString("\nTop income categories:\n")

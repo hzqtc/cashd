@@ -102,6 +102,12 @@ func (m *InsightsModel) Height() int {
 func (m InsightsModel) View() string {
 	var s strings.Builder
 
+	if m.ins.incomeTxnNum > 0 && m.ins.expenseTxnNum > 0 {
+		net := m.ins.income - m.ins.expense
+		savingsRate := net / m.ins.income * 100
+		s.WriteString(fmt.Sprintf("Net: %s (%.1f%%)\n", formatSignedMoney(net), savingsRate))
+	}
+
 	if m.ins.incomeTxnNum > 0 {
 		s.WriteString("\n")
 		s.WriteString(fmt.Sprintf(
