@@ -14,35 +14,46 @@ import (
 )
 
 const (
-	assets    = "assets"
-	liability = "liability"
-	expenses  = "expenses"
-	income    = "income"
+	assets      = "assets"
+	liability   = "liability"
+	liabilities = "liabilities"
+	expense     = "expense"
+	expenses    = "expenses"
+	income      = "income"
 )
 
-// ParseJournal reads the hledger journal file and parses transactions.
+var (
+	// Regex to match transaction header: YYYY-MM-DD Description
+	// TODO: add support for '!' or '*' or '(code)' after date
+	// TODO: add support for '| note'
+	transactionHeaderRegex = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})\s+(.*)$`)
+	// Regex to match account line, e.g.:
+	//   expenses:food:dining  $49.99
+	//   income:Cash Back  $-47.11
+	//   liabilities:BoA 123  -$49.99
+	//   assets:BoA Checking  $47.11
+	// TODO: add support for commodity other than '$'
+	accountLineRegex = regexp.MustCompile(`^\s+([^:]+):(.+?)\s{2,}(?:-\$|\$-?)([\d,]+\.?\d*)$`)
+)
+
+// parseJournal reads the ledger/hledger journal output and parses transactions.
 func parseJournal(reader io.ReadCloser) ([]*data.Transaction, error) {
 	var transactions []*data.Transaction
 	scanner := bufio.NewScanner(reader)
 
-	// Regex to match transaction header: YYYY-MM-DD Description
-	// TODO: add support for '!' or '*' or '(code)' after date
-	// TODO: add support for '| note'
-	transactionHeaderRegex := regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})\s+(.*)$`)
-	// Regex to match account line, with the following variations
-	// transaction type:category amount, e.g. expenses:Utilities 49.99, income:Cash Back $-47.11
-	// account type:account amount, e.g. liability:BoA 123 $-49.99, assets:BoA Checking $47.11
-	// TODO: add support for commodity other than '$'
-	accountLineRegex := regexp.MustCompile(`^\s+(.+):(.+)\s{2,}\$[-]?([\d,]+\.?\d*)$`)
-
-	var transactionDate time.Time
-	var transactionDesc string
-	var transactionType data.TransactionType
-	var transactionCategory string
-	var transactionAccount string
-	var accountType data.AccountType
-	var transactionAmount float64
+	var current data.Transaction
 	var numPostings int
+
+	flushCurrent := func() {
+		// Currently only handling transactions that involve exactly 2 postings
+		// TODO: add support for more than 2 postings
+		if numPostings == 2 && current.IsValid() {
+			t := current
+			transactions = append(transactions, &t)
+		}
+		current = data.Transaction{}
+		numPostings = 0
+	}
 
 	for scanner.Scan() {
 		line := scanner.Text()
@@ -53,8 +64,8 @@ func parseJournal(reader io.ReadCloser) ([]*data.Transaction, error) {
 		}
 
 		if matches := transactionHeaderRegex.FindStringSubmatch(line); len(matches) > 0 {
-			// This is a new transaction header
-			numPostings = 0
+			flushCurrent()
+
 			dateStr := matches[1]
 			description := matches[2]
 
@@ -62,59 +73,43 @@ func parseJournal(reader io.ReadCloser) ([]*data.Transaction, error) {
 			if err != nil {
 				return nil, fmt.Errorf("failed to parse date %q: %w", dateStr, err)
 			}
-			transactionDate = parsedDate
-			transactionDesc = description
+			current.Date = parsedDate
+			current.Description = description
 		} else if matches := accountLineRegex.FindStringSubmatch(line); len(matches) > 0 {
-			// This is a posting for the current transaction
 			numPostings++
-			typeStr := strings.TrimSpace(matches[1])             // account type (assets, liability) or transactionType (income, expense)
-			accountOrCategory := strings.TrimSpace(matches[2])   // account or cateogory
-			amountStr := strings.ReplaceAll(matches[3], ",", "") // Remove commas for parsing
-			amountStr = strings.ReplaceAll(amountStr, "$", "")   // Remove dollar sign
+			typeStr := strings.ToLower(strings.TrimSpace(matches[1]))
+			accountOrCategory := strings.TrimSpace(matches[2])
+			amountStr := strings.ReplaceAll(matches[3], ",", "")
 
 			amount, err := strconv.ParseFloat(amountStr, 64)
 			if err != nil {
 				return nil, fmt.Errorf("failed to parse amount %q: %w", amountStr, err)
 			}
-			transactionAmount = math.Abs(amount)
+			current.Amount = math.Abs(amount)
 
 			switch typeStr {
-			case expenses:
-				transactionType = data.Expense
-				transactionCategory = accountOrCategory
+			case expense, expenses:
+				current.Type = data.Expense
+				current.Category = accountOrCategory
 			case income:
-				transactionType = data.Income
-				transactionCategory = accountOrCategory
+				current.Type = data.Income
+				current.Category = accountOrCategory
 			case assets:
-				transactionAccount = accountOrCategory
-				if strings.ToLower(transactionAccount) == "cash" {
-					accountType = data.AcctCash
+				current.Account = accountOrCategory
+				if strings.ToLower(current.Account) == "cash" {
+					current.AccountType = data.AcctCash
 				} else {
-					accountType = data.AcctBankAccount
+					current.AccountType = data.AcctBankAccount
 				}
-			case liability:
-				transactionAccount = accountOrCategory
-				accountType = data.AcctCreditCard
-			}
-
-			// Currently only handling transactions that involves exactly 2 postings
-			// TODO: add support for more than 2 postings
-			if numPostings == 2 {
-				t := data.Transaction{
-					Date:        transactionDate,
-					Type:        transactionType,
-					Account:     transactionAccount,
-					AccountType: accountType,
-					Category:    transactionCategory,
-					Amount:      transactionAmount,
-					Description: transactionDesc,
-				}
-				transactions = append(transactions, &t)
+			case liability, liabilities:
+				current.Account = accountOrCategory
+				current.AccountType = data.AcctCreditCard
 			}
 		} else {
 			log.Printf("skipping line: %s\n", line)
 		}
 	}
+	flushCurrent()
 
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("error parsing hledger journal: %w", err)
