@@ -39,6 +39,7 @@ type tableConfig[T any] struct {
 	buildItems     func([]*data.Transaction) []T
 	pinTop         func(T) bool // optional: keeps matching rows pinned at the top regardless of sort
 	rowId          func(table.Row) string
+	postRender     func(string) string // optional: post-processes rendered table view
 	defaultSortCol int
 	defaultSortDir sortDirection
 }
@@ -64,6 +65,7 @@ type SortableTableModel struct {
 	setData       func([]*data.Transaction)
 	renderRows    func(sortCol int, sortDir sortDirection) []table.Row
 	rowId         func(table.Row) string
+	postRender    func(string) string
 	sortCol       int
 	sortDirection sortDirection
 	table         table.Model
@@ -96,6 +98,7 @@ func newSortableTableModel[T any](name string, cfg tableConfig[T]) SortableTable
 		minWidth:      minWidth,
 		width:         minWidth,
 		rowId:         cfg.rowId,
+		postRender:    cfg.postRender,
 		sortCol:       cfg.defaultSortCol,
 		sortDirection: cfg.defaultSortDir,
 
@@ -272,7 +275,11 @@ func (m *SortableTableModel) updateSorting() {
 }
 
 func (m SortableTableModel) View() string {
-	return baseStyle.Render(m.table.View())
+	view := m.table.View()
+	if m.postRender != nil {
+		view = m.postRender(view)
+	}
+	return baseStyle.Render(view)
 }
 
 func (m *SortableTableModel) SetDimensions(width, height int) {

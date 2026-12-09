@@ -49,8 +49,7 @@ var (
 			Foreground(highlightColor)
 
 	duplicateStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#FF6B6B")).
-			Bold(true)
+			Foreground(lipgloss.Color("#F38BA8"))
 )
 
 var (

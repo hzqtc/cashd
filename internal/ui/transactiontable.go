@@ -3,10 +3,14 @@ package ui
 import (
 	"cashd/internal/data"
 	"slices"
+	"strings"
 	"time"
 )
 
-const TxnTableName = "Transaction"
+const (
+	TxnTableName = "Transaction"
+	dupSymbol    = "✓"
+)
 
 var txnColumns = []columnDef[*data.Transaction]{
 	{
@@ -59,7 +63,7 @@ var txnColumns = []columnDef[*data.Transaction]{
 		width: isDupColWidth,
 		format: func(t *data.Transaction) string {
 			if t.IsDuplicate {
-				return duplicateStyle.Render("✓")
+				return dupSymbol
 			}
 			return ""
 		},
@@ -73,7 +77,18 @@ func NewTransactionTableModel() SortableTableModel {
 	return newSortableTableModel(TxnTableName, tableConfig[*data.Transaction]{
 		columns:        txnColumns,
 		buildItems:     slices.Clone[[]*data.Transaction],
+		postRender:     styleDuplicateRows,
 		defaultSortCol: 1,
 		defaultSortDir: sortAsc,
 	})
+}
+
+func styleDuplicateRows(view string) string {
+	lines := strings.Split(view, "\n")
+	for i, line := range lines {
+		if !strings.Contains(line, "\x1b[") && strings.Contains(line, dupSymbol) {
+			lines[i] = duplicateStyle.Render(line)
+		}
+	}
+	return strings.Join(lines, "\n")
 }
