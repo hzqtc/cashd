@@ -28,7 +28,8 @@ type TimeSeriesChartModel struct {
 	inc     date.Increment
 	entries []*TsChartEntry
 
-	chart tschart.Model
+	chart       tschart.Model
+	initialized bool
 }
 
 func NewTimeSeriesChartModel() TimeSeriesChartModel {
@@ -38,7 +39,12 @@ func NewTimeSeriesChartModel() TimeSeriesChartModel {
 func (m *TimeSeriesChartModel) SetDimension(width, height int) {
 	m.width = width
 	m.height = height
-	if len(m.entries) > 0 {
+	if len(m.entries) == 0 || width <= 0 || height <= 0 {
+		return
+	}
+	if !m.initialized {
+		m.redraw()
+	} else {
 		m.chart.Resize(width, height)
 		m.chart.DrawBrailleAll()
 	}
@@ -48,12 +54,13 @@ func (m *TimeSeriesChartModel) SetEntries(name string, entries []*TsChartEntry, 
 	m.name = name
 	m.entries = entries
 	m.inc = inc
+	m.initialized = false
 	m.redraw()
 }
 
 // Draw a timeseries chart with 2 lines for incomes and expenses each
 func (m *TimeSeriesChartModel) redraw() {
-	if len(m.entries) == 0 || m.width == 0 || m.height == 0 {
+	if len(m.entries) == 0 || m.width <= 0 || m.height <= 0 {
 		return
 	}
 
@@ -84,6 +91,7 @@ func (m *TimeSeriesChartModel) redraw() {
 	m.chart.SetViewTimeRange(m.entries[0].Date, m.entries[len(m.entries)-1].Date)
 
 	m.chart.DrawBrailleAll()
+	m.initialized = true
 }
 
 func (m TimeSeriesChartModel) View() string {
@@ -113,8 +121,8 @@ func dateLabelFormatter(inc date.Increment) linechart.LabelFormatter {
 		d := time.Unix(int64(v), 0).Local()
 		switch inc {
 		case date.Weekly:
-			_, week := d.ISOWeek()
-			return fmt.Sprintf("%s'W%02d", d.Format("06"), week)
+			isoYear, week := d.ISOWeek()
+			return fmt.Sprintf("%02d'W%02d", isoYear%100, week)
 		case date.Monthly:
 			return d.Format("06'Jan")
 		case date.Quarterly:
