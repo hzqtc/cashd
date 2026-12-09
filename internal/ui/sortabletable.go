@@ -306,5 +306,12 @@ func (m *SortableTableModel) SetTransactions(transactions []*data.Transaction) t
 func (m *SortableTableModel) updateRows() {
 	if rows := m.renderRows(m.sortCol, m.sortDirection); rows != nil {
 		m.table.SetRows(rows)
+		cursor := m.table.Cursor()
+		if len(rows) == 0 || cursor < 0 || cursor >= len(rows) {
+			m.table.GotoTop()
+		} else {
+			m.table.GotoTop()
+			m.table.MoveDown(cursor)
+		}
 	}
 }
