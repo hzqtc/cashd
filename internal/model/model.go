@@ -43,6 +43,7 @@ type Model struct {
 	activateSearch key.Binding
 	clearSearch    key.Binding
 	toggleHelp     key.Binding
+	drillDown      key.Binding
 
 	width  int
 	height int
@@ -64,6 +65,7 @@ func NewModel() Model {
 		activateSearch: key.NewBinding(key.WithKeys("/")),
 		clearSearch:    key.NewBinding(key.WithKeys("esc")),
 		toggleHelp:     key.NewBinding(key.WithKeys("?")),
+		drillDown:      key.NewBinding(key.WithKeys("enter")),
 	}
 }
 
@@ -94,9 +96,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case ui.TransactionView:
 				cmds = append(cmds, m.processTransactionViewKeys(msg))
 			case ui.AccountView:
-				cmds = append(cmds, m.accountView.Update(msg))
+				cmds = append(cmds, m.processAnalyticsViewKeys(msg, &m.accountView))
 			case ui.CategoryView:
-				cmds = append(cmds, m.categoryView.Update(msg))
+				cmds = append(cmds, m.processAnalyticsViewKeys(msg, &m.categoryView))
 			}
 		}
 		// Global components always process key events
@@ -176,6 +178,17 @@ func (m *Model) processTransactionViewKeys(msg tea.KeyMsg) tea.Cmd {
 	var cmd tea.Cmd
 	m.transactionTable, cmd = m.transactionTable.Update(msg)
 	return cmd
+}
+
+func (m *Model) processAnalyticsViewKeys(msg tea.KeyMsg, v *analyticsView) tea.Cmd {
+	if key.Matches(msg, m.drillDown) {
+		if query, ok := v.DrillDownQuery(); ok {
+			m.navBar.SetViewMode(ui.TransactionView)
+			return m.searchInput.SetQuery(query)
+		}
+		return nil
+	}
+	return v.Update(msg)
 }
 
 func (m *Model) updateDatePickerLimits() {

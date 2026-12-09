@@ -49,13 +49,14 @@ func (m HelpModel) View() string {
 		keyStyle.Render("esc"),
 	))
 	s.WriteString(fmt.Sprintf(
-		"Table: %s down | %s up | %s pgDown | %s pgUp | %s top | %s bottom\n",
+		"Table: %s down | %s up | %s pgDown | %s pgUp | %s top | %s bottom | %s drill down\n",
 		keyStyle.Render("j/↓"),
 		keyStyle.Render("k/↑"),
 		keyStyle.Render("PgDn"),
 		keyStyle.Render("PgUp"),
 		keyStyle.Render("g"),
 		keyStyle.Render("G"),
+		keyStyle.Render("⏎"),
 	))
 	s.WriteString(fmt.Sprintf(
 		"Sorting: %s sort by next column | %s sort by prev column | %s reverse sort direction",

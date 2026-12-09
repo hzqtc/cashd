@@ -49,6 +49,10 @@ func (m *NavBarModel) ViewMode() ViewMode {
 	return m.viewMode
 }
 
+func (m *NavBarModel) SetViewMode(mode ViewMode) {
+	m.viewMode = mode
+}
+
 func (m NavBarModel) View() string {
 	var s strings.Builder
 	s.WriteString(fmt.Sprintf("%s %s", keyStyle.Render(m.navTransactionView.Keys()[0]), TransactionView))

@@ -110,6 +110,12 @@ func (m *SearchInputModel) Clear() tea.Cmd {
 	return m.sendSearchMsg()
 }
 
+func (m *SearchInputModel) SetQuery(query string) tea.Cmd {
+	m.input.SetValue(query)
+	m.Blur()
+	return m.sendSearchMsg()
+}
+
 func (m SearchInputModel) View() string {
 	var s string
 	if m.showNameInput {

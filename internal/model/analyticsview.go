@@ -5,16 +5,18 @@ import (
 	"cashd/internal/date"
 	"cashd/internal/ui"
 	"fmt"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
 
 type analyticsView struct {
-	table      ui.SortableTableModel
-	tableWidth int
-	insights   ui.InsightsModel
-	chart      ui.TimeSeriesChartModel
+	table        ui.SortableTableModel
+	tableWidth   int
+	insights     ui.InsightsModel
+	chart        ui.TimeSeriesChartModel
+	searchPrefix string
 
 	match      func(t *data.Transaction, selected string) bool
 	setInsight func(ins *ui.InsightsModel, txns []*data.Transaction, selected string)
@@ -22,10 +24,11 @@ type analyticsView struct {
 
 func newAccountView() analyticsView {
 	return analyticsView{
-		table:      ui.NewAccountTableModel(),
-		tableWidth: ui.AccountTableWidth,
-		insights:   ui.NewInsightsModel(),
-		chart:      ui.NewTimeSeriesChartModel(),
+		table:        ui.NewAccountTableModel(),
+		tableWidth:   ui.AccountTableWidth,
+		insights:     ui.NewInsightsModel(),
+		chart:        ui.NewTimeSeriesChartModel(),
+		searchPrefix: "a:",
 		match: func(t *data.Transaction, selected string) bool {
 			return selected == ui.AccountNameTotal || t.Account == selected
 		},
@@ -37,10 +40,11 @@ func newAccountView() analyticsView {
 
 func newCategoryView() analyticsView {
 	return analyticsView{
-		table:      ui.NewCategoryTableModel(),
-		tableWidth: ui.CategoryTableWidth,
-		insights:   ui.NewInsightsModel(),
-		chart:      ui.NewTimeSeriesChartModel(),
+		table:        ui.NewCategoryTableModel(),
+		tableWidth:   ui.CategoryTableWidth,
+		insights:     ui.NewInsightsModel(),
+		chart:        ui.NewTimeSeriesChartModel(),
+		searchPrefix: "c:",
 		match: func(t *data.Transaction, selected string) bool {
 			return t.Category == selected
 		},
@@ -54,6 +58,22 @@ func (v *analyticsView) Update(msg tea.KeyMsg) tea.Cmd {
 	var cmd tea.Cmd
 	v.table, cmd = v.table.Update(msg)
 	return cmd
+}
+
+func (v *analyticsView) DrillDownQuery() (string, bool) {
+	selected := v.table.Selected()
+	if selected == "" {
+		return "", false
+	}
+	if selected == ui.AccountNameTotal {
+		return "", true
+	}
+	words := strings.Fields(selected)
+	terms := make([]string, len(words))
+	for i, w := range words {
+		terms[i] = v.searchPrefix + w
+	}
+	return strings.Join(terms, " "), true
 }
 
 func (v *analyticsView) SetTransactions(txns []*data.Transaction) tea.Cmd {
