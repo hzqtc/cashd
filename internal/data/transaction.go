@@ -15,6 +15,10 @@ const duplicateDateDiffAllowrance = 2 * 24 * time.Hour
 // Go through a list of sorted transactions and detect duplicates
 // If 2 transactions are duplicate, both isDuplicate would be set to true
 func IdentifyDuplicates(transactions []*Transaction) {
+	if len(transactions) == 0 {
+		return
+	}
+	transactions[0].IsDuplicate = false
 	for i := 1; i < len(transactions); i++ {
 		transactions[i].IsDuplicate = false
 		// Look back with allowrance to search for duplicate
@@ -246,7 +250,7 @@ var (
 	// Matches optional < or >, then date in one of the formats anove
 	dateRegexp = regexp.MustCompile(`^([<>])?(\d{4}(?:-\d{2}(?:-\d{2})?)?)$`)
 	// Matches optional < or >, then a float number
-	amountRegexp = regexp.MustCompile(`^([<>])?([0-9]*\.?[0-9]+)?$`)
+	amountRegexp = regexp.MustCompile(`^([<>])?([0-9]*\.?[0-9]+)$`)
 )
 
 func (t *Transaction) matchesDate(kw string) bool {
@@ -255,24 +259,29 @@ func (t *Transaction) matchesDate(kw string) bool {
 		// No operator, just string matching
 		if dateStr != "" {
 			return strings.Contains(t.Date.Format(dateFormats[0]), dateStr)
-		} else {
-			return false
 		}
-	} else {
-		// Date comparison using the operator
-		date := parseDate(dateStr)
-		if date == nil {
-			// Should not happen since date format is ensured by regexp
-			return false
-		}
-		switch op {
-		case larger:
-			return t.Date.After(*date)
-		case smaller:
-			return t.Date.Before(*date)
+		return false
+	}
+
+	// Date comparison using the operator
+	d, format, ok := parseDate(dateStr)
+	if !ok {
+		return false
+	}
+	switch op {
+	case larger:
+		switch format {
+		case "2006":
+			return !t.Date.Before(d.AddDate(1, 0, 0))
+		case "2006-01":
+			return !t.Date.Before(d.AddDate(0, 1, 0))
 		default:
-			panic(fmt.Sprintf("unexpected search keyword operator: %s", op))
+			return !t.Date.Before(d.AddDate(0, 0, 1))
 		}
+	case smaller:
+		return t.Date.Before(d)
+	default:
+		panic(fmt.Sprintf("unexpected search keyword operator: %s", op))
 	}
 }
 
@@ -280,18 +289,17 @@ func parseDateKeyword(kw string) (matchOp, string) {
 	matches := dateRegexp.FindStringSubmatch(kw)
 	if matches == nil {
 		return noneOp, ""
-	} else {
-		return matchOp(matches[1]), matches[2]
 	}
+	return matchOp(matches[1]), matches[2]
 }
 
-func parseDate(dateStr string) *time.Time {
+func parseDate(dateStr string) (time.Time, string, bool) {
 	for _, f := range dateFormats {
 		if d, err := time.ParseInLocation(f, dateStr, time.Local); err == nil {
-			return &d
+			return d, f, true
 		}
 	}
-	return nil
+	return time.Time{}, "", false
 }
 
 func (t *Transaction) matchesType(kw string) bool {

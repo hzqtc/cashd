@@ -183,6 +183,9 @@ func (m *SearchInputModel) handleSearchInputKeys(msg tea.KeyMsg) tea.Cmd {
 		m.Blur()
 		cmd = m.sendSearchMsg()
 	case key.Matches(msg, m.saveSearch):
+		if strings.TrimSpace(m.input.Value()) == "" {
+			break
+		}
 		m.input.Blur()
 		m.showNameInput = true
 		m.updateLayout()
