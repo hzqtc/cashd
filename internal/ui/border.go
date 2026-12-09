@@ -13,20 +13,30 @@ func getBorderTopWithTitle(title string, width int) string {
 
 	if width <= 0 {
 		return ""
-	} else if width <= len(title) {
-		return title[:width] // truncate if title too long
+	}
+	titleWidth := lipgloss.Width(title)
+	if width <= titleWidth {
+		return truncateToWidth(title, width)
 	}
 
-	// Compute how many dashes go on each side
-	var left, right int
-	if width <= len(title)+lead {
-		left = 1
-	} else {
-		left = lead
-	}
-	right = width - len(title) - left
+	left := min(lead, width-titleWidth)
+	right := width - titleWidth - left
 
 	return strings.Repeat(filler, left) + title + strings.Repeat(filler, right)
+}
+
+func truncateToWidth(s string, maxWidth int) string {
+	var b strings.Builder
+	w := 0
+	for _, r := range s {
+		rw := lipgloss.Width(string(r))
+		if w+rw > maxWidth {
+			break
+		}
+		b.WriteRune(r)
+		w += rw
+	}
+	return b.String()
 }
 
 func getRoundedBorderWithTitle(title string, width int) lipgloss.Border {
