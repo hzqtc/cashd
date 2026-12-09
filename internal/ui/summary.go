@@ -26,9 +26,10 @@ type SummaryModel struct {
 	width  int
 	height int
 
-	transactions  []*data.Transaction
-	totalCount    int
-	incomeTxnNum  int
+	transactions   []*data.Transaction
+	totalCount     int
+	duplicatesOnly bool
+	incomeTxnNum   int
 	expenseTxnNum int
 	totalIncome   float64
 	totalExpense  float64
@@ -53,6 +54,10 @@ func (m *SummaryModel) SetDimensions(width, height int) {
 	m.height = height
 	m.resizeCharts()
 	m.updateCharts()
+}
+
+func (m *SummaryModel) SetDuplicatesOnly(only bool) {
+	m.duplicatesOnly = only
 }
 
 func (m *SummaryModel) SetTransactions(transactions []*data.Transaction, totalCount int) {
@@ -104,6 +109,9 @@ func formatSignedMoney(amount float64) string {
 
 func (m SummaryModel) View() string {
 	var s strings.Builder
+	if m.duplicatesOnly {
+		s.WriteString(duplicateStyle.Render("● Duplicates only") + "\n")
+	}
 	s.WriteString(fmt.Sprintf("Income transactions: %d\n", m.incomeTxnNum))
 	s.WriteString(fmt.Sprintf("Expense transactions: %d\n", m.expenseTxnNum))
 	s.WriteString(fmt.Sprintf("Total income: $%s\n", data.FormatMoney(m.totalIncome)))

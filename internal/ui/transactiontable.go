@@ -56,7 +56,7 @@ var txnColumns = []columnDef[*data.Transaction]{
 		width: isDupColWidth,
 		format: func(t *data.Transaction) string {
 			if t.IsDuplicate {
-				return "✓"
+				return duplicateStyle.Render("✓")
 			}
 			return ""
 		},

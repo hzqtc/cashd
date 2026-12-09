@@ -26,6 +26,7 @@ type dataLoadingErrorMsg struct {
 type Model struct {
 	allTransactions  []*data.Transaction
 	viewTransactions []*data.Transaction
+	duplicatesOnly   bool
 
 	errMsg string
 
@@ -39,11 +40,12 @@ type Model struct {
 	categoryView     analyticsView
 	help             ui.HelpModel
 
-	globalQuit     key.Binding
-	activateSearch key.Binding
-	clearSearch    key.Binding
-	toggleHelp     key.Binding
-	drillDown      key.Binding
+	globalQuit       key.Binding
+	activateSearch   key.Binding
+	clearSearch      key.Binding
+	toggleHelp       key.Binding
+	toggleDuplicates key.Binding
+	drillDown        key.Binding
 
 	width  int
 	height int
@@ -61,11 +63,12 @@ func NewModel() Model {
 		categoryView:     newCategoryView(),
 		help:             ui.NewHelpModel(),
 
-		globalQuit:     key.NewBinding(key.WithKeys("ctrl+c")),
-		activateSearch: key.NewBinding(key.WithKeys("/")),
-		clearSearch:    key.NewBinding(key.WithKeys("esc")),
-		toggleHelp:     key.NewBinding(key.WithKeys("?")),
-		drillDown:      key.NewBinding(key.WithKeys("enter")),
+		globalQuit:       key.NewBinding(key.WithKeys("ctrl+c")),
+		activateSearch:   key.NewBinding(key.WithKeys("/")),
+		clearSearch:      key.NewBinding(key.WithKeys("esc")),
+		toggleHelp:       key.NewBinding(key.WithKeys("?")),
+		toggleDuplicates: key.NewBinding(key.WithKeys("d")),
+		drillDown:        key.NewBinding(key.WithKeys("enter")),
 	}
 }
 
@@ -168,12 +171,17 @@ func (m *Model) processSearchInputKeys(msg tea.KeyMsg) tea.Cmd {
 
 func (m *Model) processTransactionViewKeys(msg tea.KeyMsg) tea.Cmd {
 	if key.Matches(msg, m.clearSearch) {
+		m.duplicatesOnly = false
 		m.searchInput.Blur()
 		return m.searchInput.Clear()
 	}
 	if key.Matches(msg, m.activateSearch) {
 		m.searchInput.Focus()
 		return nil
+	}
+	if key.Matches(msg, m.toggleDuplicates) {
+		m.duplicatesOnly = !m.duplicatesOnly
+		return m.updateTransactionTable()
 	}
 	var cmd tea.Cmd
 	m.transactionTable, cmd = m.transactionTable.Update(msg)
@@ -232,29 +240,41 @@ func (m *Model) filterTransactions() tea.Cmd {
 
 func (m *Model) updateTransactionTable() tea.Cmd {
 	txns := m.searchTransactions()
+	m.summary.SetDuplicatesOnly(m.duplicatesOnly)
 	m.summary.SetTransactions(txns, len(m.viewTransactions))
 	return m.transactionTable.SetTransactions(txns)
 }
 
 func (m *Model) searchTransactions() []*data.Transaction {
-	searchQuery := strings.TrimSpace(m.searchInput.Value())
-	if searchQuery == "" {
-		return m.viewTransactions
-	} else {
-		matchingTransactions := []*data.Transaction{}
-		subQueries := strings.Split(searchQuery, " OR ")
-		for _, t := range m.viewTransactions {
-			for _, query := range subQueries {
-				keywords := strings.Fields(strings.ToLower(query))
-				if len(keywords) > 0 && t.Matches(keywords) {
-					// If any of the sub-queries match, the transaction  a match
-					matchingTransactions = append(matchingTransactions, t)
-					break
-				}
+	source := m.viewTransactions
+	if m.duplicatesOnly {
+		dups := make([]*data.Transaction, 0)
+		for _, t := range source {
+			if t.IsDuplicate {
+				dups = append(dups, t)
 			}
 		}
-		return matchingTransactions
+		source = dups
 	}
+
+	searchQuery := strings.TrimSpace(m.searchInput.Value())
+	if searchQuery == "" {
+		return source
+	}
+
+	matchingTransactions := []*data.Transaction{}
+	subQueries := strings.Split(searchQuery, " OR ")
+	for _, t := range source {
+		for _, query := range subQueries {
+			keywords := strings.Fields(strings.ToLower(query))
+			if len(keywords) > 0 && t.Matches(keywords) {
+				// If any of the sub-queries match, the transaction is a match
+				matchingTransactions = append(matchingTransactions, t)
+				break
+			}
+		}
+	}
+	return matchingTransactions
 }
 
 func (m *Model) refreshAnalyticsViews() {
