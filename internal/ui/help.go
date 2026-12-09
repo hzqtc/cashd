@@ -42,7 +42,7 @@ func (m HelpModel) View() string {
 	}
 	var s strings.Builder
 	s.WriteString(fmt.Sprintf(
-		"General: %s quit | %s toggle help | %s search transactiona | %s clear search\n",
+		"General: %s quit | %s toggle help | %s search transactions | %s clear search\n",
 		keyStyle.Render("^c"),
 		keyStyle.Render("?"),
 		keyStyle.Render("/"),

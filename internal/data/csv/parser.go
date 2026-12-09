@@ -4,7 +4,6 @@ import (
 	"cashd/internal/data"
 	"fmt"
 	"log"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -70,14 +69,14 @@ func parseCsvRecord(segments []string, config *config, colIndexes map[data.Trans
 
 	// Account type missing, try parsing from account name
 	if txn.AccountType == "" {
-		if len(config.AccountTypeFromName) == 0 {
+		if len(config.accountTypeRules) == 0 {
 			panic("parse CSV failed: account name to type mapping is empty")
 		}
 
-		for accountNamePattern, accountType := range config.AccountTypeFromName {
-			re := regexp.MustCompile(accountNamePattern)
-			if re.MatchString(strings.ToLower(txn.Account)) {
-				txn.AccountType = accountType
+		lowerAccount := strings.ToLower(txn.Account)
+		for _, rule := range config.accountTypeRules {
+			if rule.pattern.MatchString(lowerAccount) {
+				txn.AccountType = rule.accountType
 				break
 			}
 		}

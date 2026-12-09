@@ -107,7 +107,7 @@ func (m SummaryModel) View() string {
 		s.WriteString("\n\nTop income accounts:\n")
 		s.WriteString(m.renderSummarySection(m.topIncomeAccounts, m.incomeAccountChart))
 
-		s.WriteString("\n\nTop expense catgories:\n")
+		s.WriteString("\n\nTop expense categories:\n")
 		s.WriteString(m.renderSummarySection(m.topExpenseCategories, m.expenseCategoryChart))
 
 		s.WriteString("\n\nTop expense accounts:\n")
