@@ -32,6 +32,7 @@ var categoryColumns = []columnDef[*categoryInfo]{
 	{
 		title:  "Category",
 		width:  categoryColWidth,
+		flex:   1,
 		format: func(c *categoryInfo) string { return c.name },
 		less:   func(a, b *categoryInfo) bool { return a.name < b.name },
 	},

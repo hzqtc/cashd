@@ -94,10 +94,11 @@ func (m *SummaryModel) updateCharts() {
 }
 
 func (m *SummaryModel) resizeCharts() {
-	m.incomeCategoryChart.Resize(m.width-2*hPadding, barChartHeight)
-	m.incomeAccountChart.Resize(m.width-2*hPadding, barChartHeight)
-	m.expenseCategoryChart.Resize(m.width-2*hPadding, barChartHeight)
-	m.expenseAccountChart.Resize(m.width-2*hPadding, barChartHeight)
+	chartWidth := max(1, m.width-2*hPadding)
+	m.incomeCategoryChart.Resize(chartWidth, barChartHeight)
+	m.incomeAccountChart.Resize(chartWidth, barChartHeight)
+	m.expenseCategoryChart.Resize(chartWidth, barChartHeight)
+	m.expenseAccountChart.Resize(chartWidth, barChartHeight)
 }
 
 func formatSignedMoney(amount float64) string {

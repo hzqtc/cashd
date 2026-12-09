@@ -68,7 +68,7 @@ func (m *SearchInputModel) SetWidth(w int) {
 	m.width = w
 	columns := []table.Column{
 		{Title: "Name", Width: nameLength},
-		{Title: "Query", Width: w - nameLength - 4},
+		{Title: "Query", Width: max(1, w-nameLength-4)},
 	}
 	m.table.SetColumns(columns)
 	m.table.SetWidth(w)
@@ -78,10 +78,10 @@ func (m *SearchInputModel) SetWidth(w int) {
 func (m *SearchInputModel) updateLayout() {
 	if m.showNameInput {
 		nameInputMaxWidth := len(m.nameInput.Prompt) + nameLength + 1 // 1 for width of the cursor
-		m.input.Width = m.width - 4 - nameInputMaxWidth
+		m.input.Width = max(1, m.width-4-nameInputMaxWidth)
 		m.input.SetCursor(m.input.Position()) // Trigger textinput.handleOverflow
 	} else {
-		m.input.Width = m.width - 4 - lipgloss.Width(m.renderHelp())
+		m.input.Width = max(1, m.width-4-lipgloss.Width(m.renderHelp()))
 	}
 }
 

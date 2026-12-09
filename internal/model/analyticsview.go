@@ -100,9 +100,10 @@ func (v *analyticsView) UpdateInsights(viewTxns []*data.Transaction, dateRange s
 }
 
 func (v *analyticsView) SetLayout(width, bodyHeight int) {
-	v.table.SetDimensions(v.tableWidth, insightsHeight)
-	v.insights.SetDimension(max(30, width-v.tableWidth-4), insightsHeight)
-	v.chart.SetDimension(width-4, bodyHeight-v.insights.Height()-2)
+	tableWidth, insightsWidth := splitPanelWidths(width, v.tableWidth, minInsightsWidth, maxInsightsWidth)
+	v.table.SetDimensions(tableWidth, insightsHeight)
+	v.insights.SetDimension(insightsWidth, insightsHeight)
+	v.chart.SetDimension(max(0, width-4), max(0, bodyHeight-v.insights.Height()-2))
 }
 
 func (v analyticsView) View() string {

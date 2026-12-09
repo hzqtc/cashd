@@ -20,6 +20,7 @@ const (
 type columnDef[T any] struct {
 	title        string
 	width        int
+	flex         int // relative weight for absorbing extra table width (0 = fixed)
 	rightAligned bool
 	format       func(T) string
 	less         func(a, b T) bool // nil means column is not sortable
@@ -28,6 +29,7 @@ type columnDef[T any] struct {
 type tableColMeta struct {
 	title        string
 	width        int
+	flex         int
 	rightAligned bool
 	sortable     bool
 }
@@ -57,6 +59,8 @@ type TableSelectionChangedMsg struct {
 type SortableTableModel struct {
 	name          string
 	columns       []tableColMeta
+	minWidth      int
+	width         int
 	setData       func([]*data.Transaction)
 	renderRows    func(sortCol int, sortDir sortDirection) []table.Row
 	rowId         func(table.Row) string
@@ -71,13 +75,16 @@ type SortableTableModel struct {
 
 func newSortableTableModel[T any](name string, cfg tableConfig[T]) SortableTableModel {
 	metas := make([]tableColMeta, len(cfg.columns))
+	minWidth := 0
 	for i, c := range cfg.columns {
 		metas[i] = tableColMeta{
 			title:        c.title,
 			width:        c.width,
+			flex:         c.flex,
 			rightAligned: c.rightAligned,
 			sortable:     c.less != nil,
 		}
+		minWidth += c.width + 2
 	}
 
 	var items []T
@@ -86,6 +93,8 @@ func newSortableTableModel[T any](name string, cfg tableConfig[T]) SortableTable
 	m := SortableTableModel{
 		name:          name,
 		columns:       metas,
+		minWidth:      minWidth,
+		width:         minWidth,
 		rowId:         cfg.rowId,
 		sortCol:       cfg.defaultSortCol,
 		sortDirection: cfg.defaultSortDir,
@@ -142,7 +151,37 @@ func newSortableTableModel[T any](name string, cfg tableConfig[T]) SortableTable
 	return m
 }
 
+func (m *SortableTableModel) computeColumnWidths() []int {
+	widths := make([]int, len(m.columns))
+	totalFlex := 0
+	lastFlexIdx := -1
+	for i, col := range m.columns {
+		widths[i] = col.width
+		if col.flex > 0 {
+			totalFlex += col.flex
+			lastFlexIdx = i
+		}
+	}
+
+	extra := m.width - m.minWidth
+	if extra > 0 && totalFlex > 0 {
+		distributed := 0
+		for i, col := range m.columns {
+			if col.flex > 0 {
+				add := extra * col.flex / totalFlex
+				widths[i] += add
+				distributed += add
+			}
+		}
+		if remainder := extra - distributed; remainder > 0 && lastFlexIdx >= 0 {
+			widths[lastFlexIdx] += remainder
+		}
+	}
+	return widths
+}
+
 func (m *SortableTableModel) getTableColumns() []table.Column {
+	widths := m.computeColumnWidths()
 	tableCols := make([]table.Column, len(m.columns))
 	for i, col := range m.columns {
 		title := col.title
@@ -154,9 +193,9 @@ func (m *SortableTableModel) getTableColumns() []table.Column {
 			}
 		}
 		if col.rightAligned {
-			title = fmt.Sprintf("%*s", col.width, title)
+			title = fmt.Sprintf("%*s", widths[i], title)
 		}
-		tableCols[i] = table.Column{Title: title, Width: col.width}
+		tableCols[i] = table.Column{Title: title, Width: widths[i]}
 	}
 	return tableCols
 }
@@ -237,6 +276,12 @@ func (m SortableTableModel) View() string {
 }
 
 func (m *SortableTableModel) SetDimensions(width, height int) {
+	width = max(m.minWidth, width)
+	height = max(0, height)
+	if width != m.width {
+		m.width = width
+		m.table.SetColumns(m.getTableColumns())
+	}
 	m.table.SetWidth(width)
 	m.table.SetHeight(height)
 }

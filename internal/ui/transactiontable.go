@@ -29,18 +29,21 @@ var txnColumns = []columnDef[*data.Transaction]{
 	{
 		title:  "Account",
 		width:  accountColWidth,
+		flex:   1,
 		format: func(t *data.Transaction) string { return t.Account },
 		less:   func(a, b *data.Transaction) bool { return a.Account < b.Account },
 	},
 	{
 		title:  "Category",
 		width:  categoryColWidth,
+		flex:   1,
 		format: func(t *data.Transaction) string { return t.Category },
 		less:   func(a, b *data.Transaction) bool { return a.Category < b.Category },
 	},
 	{
 		title:  "Description",
 		width:  descColWidth,
+		flex:   2,
 		format: func(t *data.Transaction) string { return t.Description },
 		less:   func(a, b *data.Transaction) bool { return a.Description < b.Description },
 	},

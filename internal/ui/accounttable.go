@@ -34,6 +34,7 @@ var accountColumns = []columnDef[*accountInfo]{
 	{
 		title:  "Account",
 		width:  accountColWidth,
+		flex:   1,
 		format: func(a *accountInfo) string { return a.name },
 		less:   func(a, b *accountInfo) bool { return a.name < b.name },
 	},
