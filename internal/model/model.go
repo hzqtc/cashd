@@ -232,7 +232,7 @@ func (m *Model) filterTransactions() tea.Cmd {
 
 func (m *Model) updateTransactionTable() tea.Cmd {
 	txns := m.searchTransactions()
-	m.summary.SetTransactions(txns)
+	m.summary.SetTransactions(txns, len(m.viewTransactions))
 	return m.transactionTable.SetTransactions(txns)
 }
 

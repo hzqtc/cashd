@@ -141,7 +141,7 @@ func (m *SearchInputModel) renderHelp() string {
 		s.WriteString(" | ")
 		s.WriteString(keyStyle.Render("^d") + " delete")
 	} else if m.input.Focused() {
-		s.WriteString(keyStyle.Render("⏎") + " search")
+		s.WriteString(keyStyle.Render("⏎") + " done")
 		s.WriteString(" | ")
 		if strings.TrimSpace(m.input.Value()) != "" {
 			s.WriteString(keyStyle.Render("^s") + " save")
@@ -201,7 +201,12 @@ func (m *SearchInputModel) handleSearchInputKeys(msg tea.KeyMsg) tea.Cmd {
 		m.refreshSavedSearch()
 		m.showTable = true
 	default:
+		prev := m.input.Value()
 		m.input, cmd = m.input.Update(msg)
+		if m.input.Value() != prev {
+			m.updateLayout()
+			cmd = tea.Batch(cmd, m.sendSearchMsg())
+		}
 	}
 	return cmd
 }

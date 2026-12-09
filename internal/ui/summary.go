@@ -27,6 +27,7 @@ type SummaryModel struct {
 	height int
 
 	transactions  []*data.Transaction
+	totalCount    int
 	incomeTxnNum  int
 	expenseTxnNum int
 	totalIncome   float64
@@ -54,8 +55,9 @@ func (m *SummaryModel) SetDimensions(width, height int) {
 	m.updateCharts()
 }
 
-func (m *SummaryModel) SetTransactions(transactions []*data.Transaction) {
+func (m *SummaryModel) SetTransactions(transactions []*data.Transaction, totalCount int) {
 	m.transactions = transactions
+	m.totalCount = totalCount
 
 	m.incomeTxnNum = 0
 	m.expenseTxnNum = 0
@@ -128,8 +130,13 @@ func (m SummaryModel) View() string {
 		s.WriteString(m.renderSummarySection(m.topExpenseAccounts, m.expenseAccountChart))
 	}
 
+	title := "Summary"
+	if m.totalCount > 0 && len(m.transactions) != m.totalCount {
+		title = fmt.Sprintf("Summary (%d/%d)", len(m.transactions), m.totalCount)
+	}
+
 	return lipgloss.NewStyle().
-		Border(getRoundedBorderWithTitle("Summary", m.width)).
+		Border(getRoundedBorderWithTitle(title, m.width)).
 		BorderForeground(borderColor).
 		Width(m.width).
 		Height(m.height).
