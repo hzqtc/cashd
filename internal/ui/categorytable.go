@@ -63,18 +63,24 @@ func NewCategoryTableModel() SortableTableModel {
 	})
 }
 
+type categoryKey struct {
+	catType data.TransactionType
+	name    string
+}
+
 // Get category-level stats by aggregating transactions
 func getCategoryInfo(transactions []*data.Transaction) []*categoryInfo {
-	categoryMap := make(map[string]*categoryInfo)
+	categoryMap := make(map[categoryKey]*categoryInfo)
 	for _, tx := range transactions {
-		cat, exist := categoryMap[tx.Category]
+		key := categoryKey{catType: tx.Type, name: tx.Category}
+		cat, exist := categoryMap[key]
 		if !exist {
 			cat = &categoryInfo{
 				symbol:  tx.Symbol(),
 				catType: tx.Type,
 				name:    tx.Category,
 			}
-			categoryMap[tx.Category] = cat
+			categoryMap[key] = cat
 		}
 		cat.numTxns++
 		cat.amount += tx.Amount
