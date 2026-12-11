@@ -24,21 +24,21 @@ It allows you to effortlessly track, analyze, and gain insights into your financ
 
 ## 🚧 Limitations
 
-The following limitations are known:
+The app's transaction model is focused on personal income and spending:
 
-- Only supports `Income` and `Expense` transaction types
-- Only supports `Cash`, `Bank Account` and `Credit Card` as account types
-- Only supports `$` as the currency
-- Specficially for `ledger` transactions
-  - Only supports 2 postings per transaction
+- It displays only `Income` and `Expense` transactions, with `Cash`, `Bank Account`, or `Credit Card` accounts.
+- Amounts are represented in dollars (`$`) only.
+- Ledger/Hledger transactions must have exactly two recognized postings: one income or expense posting and one asset or liability posting. Split transactions, transfers, and other posting combinations are not represented.
+- Ledger/Hledger account classification is inferred from the top-level account name: `assets:Cash` is cash, other `assets:` accounts are bank accounts, and `liabilities:` accounts are credit cards.
+- The Ledger/Hledger reader recognizes a limited journal syntax and does not preserve transaction metadata such as status, codes, payee/note fields, tags, or posting details as distinct fields.
+- Journal entries that do not match the supported shape can be skipped by the parser, so review the displayed data against your journal before relying on totals.
 
 ### 📊 Supported Data Sources
 
 `cashd` is designed to be flexible with your financial data. Currently, it supports:
 
 - **CSV Files:** Load transactions from a standard CSV file. `cashd` provides extensive configuration options to correctly parse your CSV data.
-- **Ledger/Hledger:** Integrate seamlessly with popular plain-text accounting tools like `ledger` and `hledger` by parsing their journal files.
-  - Note: `cashd` invokes `ledger print` or `hledger print` and does not read journal files directly
+- **Ledger/Hledger:** Load a supported subset of Ledger or hledger journal data. Cashd invokes `ledger print` or `hledger print`; it does not parse journal files directly. The Ledger/Hledger limitations above apply.
 
 ## ⬇️ Installation
 
