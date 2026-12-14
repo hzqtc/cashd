@@ -213,3 +213,13 @@ This project is built using:
 - [lipgloss](https://github.com/charmbracelet/lipgloss)
 - [ntcharts](https://github.com/NimbleMarkets/ntcharts)
 - [pflag](https://github.com/spf13/pflag)
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=hzqtc%2Fcashd&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=hzqtc/cashd&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=hzqtc/cashd&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=hzqtc/cashd&type=date&legend=top-left" />
+ </picture>
+</a>
